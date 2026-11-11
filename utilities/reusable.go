@@ -178,10 +178,7 @@ func formatValue(value interface{}, fds string) (interface{}, error) {
 		'c', 'C',
 		'd', 'D':
 
-		fmt.Println("Before formatNumber")
 		result, _ := formatNumber(value, fds)
-		fmt.Println("After formatNumber:", result)
-
 		return result, nil
 
 	case 't', 'T':

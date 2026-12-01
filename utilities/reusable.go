@@ -981,28 +981,54 @@ func createhtml(gohtmlContent string, jsonContent map[string]interface{}, imgFol
 	return nil
 }
 
-func EncryptPDF(inputFile, outputFile, userPassword, ownerPassword string) error {
-	cmd := exec.Command("pdfcpu", "encrypt",
-		"-upw", userPassword, // User password
-		"-opw", ownerPassword, // Owner password
-		"-mode", "rc4", // Encryption mode (RC4)
-		"-key", "128", // Key length (128-bit)
-		"-perm", "all", // Full permissions
-		inputFile, outputFile, // Input and Output files
-	)
-	//pdfcpu encrypt -upw -opw -mode -key -perm
+// func EncryptPDF(inputFile, outputFile, userPassword, ownerPassword string) error {
+// 	cmd := exec.Command("pdfcpu", "encrypt",
+// 		"-upw", userPassword, // User password
+// 		"-opw", ownerPassword, // Owner password
+// 		"-mode", "rc4", // Encryption mode (RC4)
+// 		"-key", "128", // Key length (128-bit)
+// 		"-perm", "all", // Full permissions
+// 		inputFile, outputFile, // Input and Output files
+// 	)
+// 	//pdfcpu encrypt -upw -opw -mode -key -perm
 
-	// Capture errors if any
+// 	// Capture errors if any
+// 	var stderr bytes.Buffer
+// 	cmd.Stderr = &stderr
+
+// 	// Run the command
+// 	err := cmd.Run()
+// 	if err != nil {
+// 		return fmt.Errorf("pdfcpu encrypt error: %s", stderr.String())
+// 	}
+
+// 	fmt.Println("PDF encrypted successfully:", outputFile)
+// 	return nil
+// }
+func EncryptPDF(inputFile, outputFile, userPassword, ownerPassword string) error {
+
+	cmd := exec.Command(
+		"pdfcpu",
+		"encrypt",
+		"--upw", userPassword,
+		"--opw", ownerPassword,
+		"--mode", "aes",
+		"--key", "128",
+		"--perm", "all",
+		inputFile,
+		outputFile,
+	)
+
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
-	// Run the command
-	err := cmd.Run()
-	if err != nil {
-		return fmt.Errorf("pdfcpu encrypt error: %s", stderr.String())
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("pdfcpu encrypt error: %v, details: %s",
+			err, stderr.String())
 	}
 
 	fmt.Println("PDF encrypted successfully:", outputFile)
+
 	return nil
 }
 

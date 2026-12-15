@@ -51,3 +51,22 @@ type AgtExt struct {
 	ReversalIndicator string `gorm:"type:varchar(01)"`
 	BCoverage         string `gorm:"type:varchar(05)"`
 }
+// ///blockchain
+type BlockchainOutbox struct {
+    gorm.Model
+    types.CModel
+    EventID       string `gorm:"uniqueIndex;size:150"`
+    EventType     string `gorm:"size:50"`
+    CompanyID     uint
+    UpdatedID     uint
+    TransactionNo uint64
+    ReferenceType string `gorm:"size:50"`
+    ReferenceID   uint
+    Payload       string `gorm:"type:longtext"`
+    PayloadHash   string `gorm:"size:64"`
+    Status        string `gorm:"size:20;default:PENDING"`
+    RetryCount    int
+ 
+    DownloadedBy string `json:"longtext"`
+    DownloadedAt string `gorm:"type:longtext"`
+}

@@ -134,5 +134,6 @@ func SyncDatabase() {
 	DB.AutoMigrate(&models.Cola{})
 	DB.AutoMigrate(&models.ApClient{})
 	DB.AutoMigrate(&models.ApAddress{})
+	DB.AutoMigrate(&models.BlockchainOutbox{})
 
 }

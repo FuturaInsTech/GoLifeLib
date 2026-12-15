@@ -1082,79 +1082,201 @@ func EmailTriggerMNew(icommunication models.Communication, pdfData []byte, txn *
 	return models.TxnError{}
 }
 
+// func PostGlMoveNNew(iCompany uint, iContractCurry string, iEffectiveDate string,
+// 	iTranno int, iGlAmount float64, iAccAmount float64, iAccountCodeID uint, iGlRdocno uint,
+// 	iGlRldgAcct string, iSeqnno uint64, iGlSign string, iAccountCode string, iHistoryCode string,
+// 	iRevInd string, iCoverage string, txn *gorm.DB) models.TxnError {
+
+// 	iAccAmount = RoundFloat(iAccAmount, 2)
+
+// 	var glmove models.GlMove
+// 	var company models.Company
+// 	glmove.ContractCurry = iContractCurry
+// 	glmove.ContractAmount = iAccAmount
+// 	result := txn.Find(&company, "id = ?", iCompany)
+// 	if result.RowsAffected == 0 {
+// 		return models.TxnError{ErrorCode: "GL002", DbError: result.Error}
+// 	}
+// 	var currency models.Currency
+// 	// fmt.Println("Currency Code is .... ", company.CurrencyID)
+// 	result = txn.Find(&currency, "id = ?", company.CurrencyID)
+// 	if result.RowsAffected == 0 {
+// 		return models.TxnError{ErrorCode: "GL672", DbError: result.Error}
+// 	}
+
+// 	iGlCurry := currency.CurrencyShortName
+// 	glmove.CurrencyRate = 1
+// 	if glmove.GlCurry != glmove.ContractCurry {
+// 		var p0031data paramTypes.P0031Data
+// 		var extradata paramTypes.Extradata = &p0031data
+// 		iKey := iContractCurry + "2" + iGlCurry
+// 		// fmt.Println("i key ", iKey)
+// 		err := GetItemD(int(iCompany), "P0031", iKey, iEffectiveDate, &extradata)
+// 		if err != nil {
+// 			fmt.Println("I am inside Error in Exchange ")
+// 			glmove.CurrencyRate = 1
+// 		} else {
+// 			for i := 0; i < len(p0031data.CurrencyRates); i++ {
+// 				// fmt.Println("Exchange Rates", p0031data.CurrencyRates[i].Action, p0031data.CurrencyRates[i].Action)
+// 			}
+// 			glmove.CurrencyRate = p0031data.CurrencyRates[0].Rate
+// 			// fmt.Println("I am outside Error in Exchange ")
+
+// 		}
+// 	}
+
+// 	// fmt.Println("Exchange Rate &&&&&&&&&&&&&&&&&&&&", glmove.CurrencyRate)
+
+// 	glmove.AccountCode = iAccountCode
+// 	glmove.AccountCodeID = iAccountCodeID
+// 	glmove.CompanyID = iCompany
+// 	glmove.EffectiveDate = iEffectiveDate
+// 	glmove.GlAmount = iAccAmount * glmove.CurrencyRate
+// 	glmove.GlCurry = iGlCurry
+// 	glmove.GlRdocno = strconv.Itoa(int(iGlRdocno))
+// 	glmove.GlRldgAcct = iGlRldgAcct
+// 	glmove.GlSign = iGlSign
+// 	glmove.HistoryCode = iHistoryCode
+// 	glmove.Tranno = uint(iTranno)
+// 	glmove.SequenceNo = uint64(iSeqnno)
+// 	curr_date := time.Now()
+// 	glmove.CurrentDate = Date2String(curr_date)
+
+// 	GlRdocno := glmove.GlRdocno
+// 	glmove.ID = 0
+// 	glmove.ReversalIndicator = iRevInd
+// 	glmove.BCoverage = iCoverage
+// 	result = txn.Save(&glmove)
+// 	if result.Error != nil {
+// 		return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+// 	}
+// 	//tx := initializers.DB.Save(&glmove)
+// 	//tx.Commit()
+
+// 	UpdateGlBalNNew(iCompany, iGlRldgAcct, iAccountCode, iContractCurry, iAccAmount, iGlSign, GlRdocno, txn)
+// 	return models.TxnError{}
+// }
+var PostGlMoveBlockchainHook func(*models.GlMove, *gorm.DB) error
+ 
+func SetPostGlMoveBlockchainHook(hook func(*models.GlMove, *gorm.DB) error) {
+    PostGlMoveBlockchainHook = hook
+}
+ 
 func PostGlMoveNNew(iCompany uint, iContractCurry string, iEffectiveDate string,
-	iTranno int, iGlAmount float64, iAccAmount float64, iAccountCodeID uint, iGlRdocno uint,
-	iGlRldgAcct string, iSeqnno uint64, iGlSign string, iAccountCode string, iHistoryCode string,
-	iRevInd string, iCoverage string, txn *gorm.DB) models.TxnError {
-
-	iAccAmount = RoundFloat(iAccAmount, 2)
-
-	var glmove models.GlMove
-	var company models.Company
-	glmove.ContractCurry = iContractCurry
-	glmove.ContractAmount = iAccAmount
-	result := txn.Find(&company, "id = ?", iCompany)
-	if result.RowsAffected == 0 {
-		return models.TxnError{ErrorCode: "GL002", DbError: result.Error}
-	}
-	var currency models.Currency
-	// fmt.Println("Currency Code is .... ", company.CurrencyID)
-	result = txn.Find(&currency, "id = ?", company.CurrencyID)
-	if result.RowsAffected == 0 {
-		return models.TxnError{ErrorCode: "GL672", DbError: result.Error}
-	}
-
-	iGlCurry := currency.CurrencyShortName
-	glmove.CurrencyRate = 1
-	if glmove.GlCurry != glmove.ContractCurry {
-		var p0031data paramTypes.P0031Data
-		var extradata paramTypes.Extradata = &p0031data
-		iKey := iContractCurry + "2" + iGlCurry
-		// fmt.Println("i key ", iKey)
-		err := GetItemD(int(iCompany), "P0031", iKey, iEffectiveDate, &extradata)
-		if err != nil {
-			fmt.Println("I am inside Error in Exchange ")
-			glmove.CurrencyRate = 1
-		} else {
-			for i := 0; i < len(p0031data.CurrencyRates); i++ {
-				// fmt.Println("Exchange Rates", p0031data.CurrencyRates[i].Action, p0031data.CurrencyRates[i].Action)
-			}
-			glmove.CurrencyRate = p0031data.CurrencyRates[0].Rate
-			// fmt.Println("I am outside Error in Exchange ")
-
-		}
-	}
-
-	// fmt.Println("Exchange Rate &&&&&&&&&&&&&&&&&&&&", glmove.CurrencyRate)
-
-	glmove.AccountCode = iAccountCode
-	glmove.AccountCodeID = iAccountCodeID
-	glmove.CompanyID = iCompany
-	glmove.EffectiveDate = iEffectiveDate
-	glmove.GlAmount = iAccAmount * glmove.CurrencyRate
-	glmove.GlCurry = iGlCurry
-	glmove.GlRdocno = strconv.Itoa(int(iGlRdocno))
-	glmove.GlRldgAcct = iGlRldgAcct
-	glmove.GlSign = iGlSign
-	glmove.HistoryCode = iHistoryCode
-	glmove.Tranno = uint(iTranno)
-	glmove.SequenceNo = uint64(iSeqnno)
-	curr_date := time.Now()
-	glmove.CurrentDate = Date2String(curr_date)
-
-	GlRdocno := glmove.GlRdocno
-	glmove.ID = 0
-	glmove.ReversalIndicator = iRevInd
-	glmove.BCoverage = iCoverage
-	result = txn.Save(&glmove)
-	if result.Error != nil {
-		return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
-	}
-	//tx := initializers.DB.Save(&glmove)
-	//tx.Commit()
-
-	UpdateGlBalNNew(iCompany, iGlRldgAcct, iAccountCode, iContractCurry, iAccAmount, iGlSign, GlRdocno, txn)
-	return models.TxnError{}
+    iTranno int, iGlAmount float64, iAccAmount float64, iAccountCodeID uint, iGlRdocno uint,
+    iGlRldgAcct string, iSeqnno uint64, iGlSign string, iAccountCode string, iHistoryCode string,
+    iRevInd string, iCoverage string, txn *gorm.DB) models.TxnError {
+ 
+    iAccAmount = RoundFloat(iAccAmount, 2)
+ 
+    var glmove models.GlMove
+    var company models.Company
+ 
+    glmove.ContractCurry = iContractCurry
+    glmove.ContractAmount = iAccAmount
+ 
+    result := txn.Find(&company, "id = ?", iCompany)
+    if result.Error != nil {
+        return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+    }
+    if result.RowsAffected == 0 {
+        return models.TxnError{ErrorCode: "GL002", DbError: result.Error}
+    }
+ 
+    var currency models.Currency
+    result = txn.Find(&currency, "id = ?", company.CurrencyID)
+    if result.Error != nil {
+        return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+    }
+    if result.RowsAffected == 0 {
+        return models.TxnError{ErrorCode: "GL672", DbError: result.Error}
+    }
+ 
+    iGlCurry := currency.CurrencyShortName
+    glmove.CurrencyRate = 1
+ 
+    if glmove.GlCurry != glmove.ContractCurry {
+        var p0031data paramTypes.P0031Data
+        var extradata paramTypes.Extradata = &p0031data
+ 
+        iKey := iContractCurry + "2" + iGlCurry
+        err := GetItemD(int(iCompany), "P0031", iKey, iEffectiveDate, &extradata)
+ 
+        if err != nil {
+            fmt.Println("I am inside Error in Exchange")
+            glmove.CurrencyRate = 1
+        } else if len(p0031data.CurrencyRates) > 0 {
+            glmove.CurrencyRate = p0031data.CurrencyRates[0].Rate
+        }
+    }
+ 
+    glmove.AccountCode = iAccountCode
+    glmove.AccountCodeID = iAccountCodeID
+    glmove.CompanyID = iCompany
+    glmove.EffectiveDate = iEffectiveDate
+    glmove.GlAmount = iAccAmount * glmove.CurrencyRate
+    glmove.GlCurry = iGlCurry
+    glmove.GlRdocno = strconv.Itoa(int(iGlRdocno))
+    glmove.GlRldgAcct = iGlRldgAcct
+    glmove.GlSign = iGlSign
+    glmove.HistoryCode = iHistoryCode
+    glmove.Tranno = uint(iTranno)
+    glmove.SequenceNo = uint64(iSeqnno)
+ 
+    curr_date := time.Now()
+    glmove.CurrentDate = Date2String(curr_date)
+ 
+    glmove.ID = 0
+    glmove.ReversalIndicator = iRevInd
+    glmove.BCoverage = iCoverage
+ 
+    // Save GL movement
+    result = txn.Save(&glmove)
+    if result.Error != nil {
+        return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+    }
+ 
+    // Update GL balance
+    glBalErr, _ := UpdateGlBalNNew(
+        iCompany,
+        iGlRldgAcct,
+        iAccountCode,
+        iContractCurry,
+        iAccAmount,
+        iGlSign,
+        glmove.GlRdocno,
+        txn,
+    )
+ 
+    if glBalErr.ErrorCode != "" {
+        return glBalErr
+    }
+ 
+    // Create blockchain outbox event using the same DB transaction
+    fmt.Println("PostGlMoveNNew: Blockchain Hook Check")
+ 
+    if PostGlMoveBlockchainHook != nil {
+ 
+        fmt.Println("PostGlMoveNNew: Hook is Registered")
+ 
+        err := PostGlMoveBlockchainHook(&glmove, txn)
+ 
+        if err != nil {
+            fmt.Println("Blockchain Hook Failed:", err)
+ 
+            return models.TxnError{
+                ErrorCode: "DBERR",
+                DbError:   err,
+            }
+        }
+ 
+        fmt.Println("PostGlMoveNNew: Blockchain Hook Completed")
+ 
+    } else {
+        fmt.Println("PostGlMoveNNew: Blockchain Hook is NIL")
+    }
+ 
+    return models.TxnError{}
 }
 
 func UpdateGlBalNNew(iCompany uint, iGlRldgAcct string, iGlAccountCode string, iContCurry string, iAmount float64, iGLSign string, iGlRdocno string, txn *gorm.DB) (models.TxnError, float64) {

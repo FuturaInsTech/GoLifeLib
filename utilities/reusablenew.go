@@ -2,6 +2,7 @@ package utilities
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/FuturaInsTech/GoLifeLib/initializers"
 	"github.com/FuturaInsTech/GoLifeLib/models"
 	"github.com/FuturaInsTech/GoLifeLib/paramTypes"
 	"github.com/FuturaInsTech/GoLifeLib/types"
@@ -1153,130 +1155,130 @@ func EmailTriggerMNew(icommunication models.Communication, pdfData []byte, txn *
 // 	//tx := initializers.DB.Save(&glmove)
 // 	//tx.Commit()
 
-// 	UpdateGlBalNNew(iCompany, iGlRldgAcct, iAccountCode, iContractCurry, iAccAmount, iGlSign, GlRdocno, txn)
-// 	return models.TxnError{}
-// }
+//		UpdateGlBalNNew(iCompany, iGlRldgAcct, iAccountCode, iContractCurry, iAccAmount, iGlSign, GlRdocno, txn)
+//		return models.TxnError{}
+//	}
 var PostGlMoveBlockchainHook func(*models.GlMove, *gorm.DB) error
- 
+
 func SetPostGlMoveBlockchainHook(hook func(*models.GlMove, *gorm.DB) error) {
-    PostGlMoveBlockchainHook = hook
+	PostGlMoveBlockchainHook = hook
 }
- 
+
 func PostGlMoveNNew(iCompany uint, iContractCurry string, iEffectiveDate string,
-    iTranno int, iGlAmount float64, iAccAmount float64, iAccountCodeID uint, iGlRdocno uint,
-    iGlRldgAcct string, iSeqnno uint64, iGlSign string, iAccountCode string, iHistoryCode string,
-    iRevInd string, iCoverage string, txn *gorm.DB) models.TxnError {
- 
-    iAccAmount = RoundFloat(iAccAmount, 2)
- 
-    var glmove models.GlMove
-    var company models.Company
- 
-    glmove.ContractCurry = iContractCurry
-    glmove.ContractAmount = iAccAmount
- 
-    result := txn.Find(&company, "id = ?", iCompany)
-    if result.Error != nil {
-        return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
-    }
-    if result.RowsAffected == 0 {
-        return models.TxnError{ErrorCode: "GL002", DbError: result.Error}
-    }
- 
-    var currency models.Currency
-    result = txn.Find(&currency, "id = ?", company.CurrencyID)
-    if result.Error != nil {
-        return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
-    }
-    if result.RowsAffected == 0 {
-        return models.TxnError{ErrorCode: "GL672", DbError: result.Error}
-    }
- 
-    iGlCurry := currency.CurrencyShortName
-    glmove.CurrencyRate = 1
- 
-    if glmove.GlCurry != glmove.ContractCurry {
-        var p0031data paramTypes.P0031Data
-        var extradata paramTypes.Extradata = &p0031data
- 
-        iKey := iContractCurry + "2" + iGlCurry
-        err := GetItemD(int(iCompany), "P0031", iKey, iEffectiveDate, &extradata)
- 
-        if err != nil {
-            fmt.Println("I am inside Error in Exchange")
-            glmove.CurrencyRate = 1
-        } else if len(p0031data.CurrencyRates) > 0 {
-            glmove.CurrencyRate = p0031data.CurrencyRates[0].Rate
-        }
-    }
- 
-    glmove.AccountCode = iAccountCode
-    glmove.AccountCodeID = iAccountCodeID
-    glmove.CompanyID = iCompany
-    glmove.EffectiveDate = iEffectiveDate
-    glmove.GlAmount = iAccAmount * glmove.CurrencyRate
-    glmove.GlCurry = iGlCurry
-    glmove.GlRdocno = strconv.Itoa(int(iGlRdocno))
-    glmove.GlRldgAcct = iGlRldgAcct
-    glmove.GlSign = iGlSign
-    glmove.HistoryCode = iHistoryCode
-    glmove.Tranno = uint(iTranno)
-    glmove.SequenceNo = uint64(iSeqnno)
- 
-    curr_date := time.Now()
-    glmove.CurrentDate = Date2String(curr_date)
- 
-    glmove.ID = 0
-    glmove.ReversalIndicator = iRevInd
-    glmove.BCoverage = iCoverage
- 
-    // Save GL movement
-    result = txn.Save(&glmove)
-    if result.Error != nil {
-        return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
-    }
- 
-    // Update GL balance
-    glBalErr, _ := UpdateGlBalNNew(
-        iCompany,
-        iGlRldgAcct,
-        iAccountCode,
-        iContractCurry,
-        iAccAmount,
-        iGlSign,
-        glmove.GlRdocno,
-        txn,
-    )
- 
-    if glBalErr.ErrorCode != "" {
-        return glBalErr
-    }
- 
-    // Create blockchain outbox event using the same DB transaction
-    fmt.Println("PostGlMoveNNew: Blockchain Hook Check")
- 
-    if PostGlMoveBlockchainHook != nil {
- 
-        fmt.Println("PostGlMoveNNew: Hook is Registered")
- 
-        err := PostGlMoveBlockchainHook(&glmove, txn)
- 
-        if err != nil {
-            fmt.Println("Blockchain Hook Failed:", err)
- 
-            return models.TxnError{
-                ErrorCode: "DBERR",
-                DbError:   err,
-            }
-        }
- 
-        fmt.Println("PostGlMoveNNew: Blockchain Hook Completed")
- 
-    } else {
-        fmt.Println("PostGlMoveNNew: Blockchain Hook is NIL")
-    }
- 
-    return models.TxnError{}
+	iTranno int, iGlAmount float64, iAccAmount float64, iAccountCodeID uint, iGlRdocno uint,
+	iGlRldgAcct string, iSeqnno uint64, iGlSign string, iAccountCode string, iHistoryCode string,
+	iRevInd string, iCoverage string, txn *gorm.DB) models.TxnError {
+
+	iAccAmount = RoundFloat(iAccAmount, 2)
+
+	var glmove models.GlMove
+	var company models.Company
+
+	glmove.ContractCurry = iContractCurry
+	glmove.ContractAmount = iAccAmount
+
+	result := txn.Find(&company, "id = ?", iCompany)
+	if result.Error != nil {
+		return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+	}
+	if result.RowsAffected == 0 {
+		return models.TxnError{ErrorCode: "GL002", DbError: result.Error}
+	}
+
+	var currency models.Currency
+	result = txn.Find(&currency, "id = ?", company.CurrencyID)
+	if result.Error != nil {
+		return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+	}
+	if result.RowsAffected == 0 {
+		return models.TxnError{ErrorCode: "GL672", DbError: result.Error}
+	}
+
+	iGlCurry := currency.CurrencyShortName
+	glmove.CurrencyRate = 1
+
+	if glmove.GlCurry != glmove.ContractCurry {
+		var p0031data paramTypes.P0031Data
+		var extradata paramTypes.Extradata = &p0031data
+
+		iKey := iContractCurry + "2" + iGlCurry
+		err := GetItemD(int(iCompany), "P0031", iKey, iEffectiveDate, &extradata)
+
+		if err != nil {
+			fmt.Println("I am inside Error in Exchange")
+			glmove.CurrencyRate = 1
+		} else if len(p0031data.CurrencyRates) > 0 {
+			glmove.CurrencyRate = p0031data.CurrencyRates[0].Rate
+		}
+	}
+
+	glmove.AccountCode = iAccountCode
+	glmove.AccountCodeID = iAccountCodeID
+	glmove.CompanyID = iCompany
+	glmove.EffectiveDate = iEffectiveDate
+	glmove.GlAmount = iAccAmount * glmove.CurrencyRate
+	glmove.GlCurry = iGlCurry
+	glmove.GlRdocno = strconv.Itoa(int(iGlRdocno))
+	glmove.GlRldgAcct = iGlRldgAcct
+	glmove.GlSign = iGlSign
+	glmove.HistoryCode = iHistoryCode
+	glmove.Tranno = uint(iTranno)
+	glmove.SequenceNo = uint64(iSeqnno)
+
+	curr_date := time.Now()
+	glmove.CurrentDate = Date2String(curr_date)
+
+	glmove.ID = 0
+	glmove.ReversalIndicator = iRevInd
+	glmove.BCoverage = iCoverage
+
+	// Save GL movement
+	result = txn.Save(&glmove)
+	if result.Error != nil {
+		return models.TxnError{ErrorCode: "DBERR", DbError: result.Error}
+	}
+
+	// Update GL balance
+	glBalErr, _ := UpdateGlBalNNew(
+		iCompany,
+		iGlRldgAcct,
+		iAccountCode,
+		iContractCurry,
+		iAccAmount,
+		iGlSign,
+		glmove.GlRdocno,
+		txn,
+	)
+
+	if glBalErr.ErrorCode != "" {
+		return glBalErr
+	}
+
+	// Create blockchain outbox event using the same DB transaction
+	fmt.Println("PostGlMoveNNew: Blockchain Hook Check")
+
+	if PostGlMoveBlockchainHook != nil {
+
+		fmt.Println("PostGlMoveNNew: Hook is Registered")
+
+		err := PostGlMoveBlockchainHook(&glmove, txn)
+
+		if err != nil {
+			fmt.Println("Blockchain Hook Failed:", err)
+
+			return models.TxnError{
+				ErrorCode: "DBERR",
+				DbError:   err,
+			}
+		}
+
+		fmt.Println("PostGlMoveNNew: Blockchain Hook Completed")
+
+	} else {
+		fmt.Println("PostGlMoveNNew: Blockchain Hook is NIL")
+	}
+
+	return models.TxnError{}
 }
 
 func UpdateGlBalNNew(iCompany uint, iGlRldgAcct string, iGlAccountCode string, iContCurry string, iAmount float64, iGLSign string, iGlRdocno string, txn *gorm.DB) (models.TxnError, float64) {
@@ -9289,6 +9291,117 @@ func GetaFundValueNNew(iCompany uint, iPolicy uint, iFundCode string, iDate stri
 	}
 	return bpfundvalue, opfundvalue, iPriceDateUsed, models.TxnError{}
 
+}
+
+func GetUserAccessclnt(iuser interface{}, imethod string, referenceID string) (map[string]interface{}, error) {
+
+	var sourceMap map[string]interface{}
+
+	data1, _ := json.Marshal(iuser)
+	json.Unmarshal(data1, &sourceMap)
+
+	iid := sourceMap["Id"]
+	iusergroupid := sourceMap["UserGroupId"]
+	ico := sourceMap["CompanyId"]
+
+	var iCompany models.Company
+	var getpermission models.Permission
+
+	initializers.DB.Where("id = ?", ico).Find(&iCompany)
+	sourceMap["companyName"] = iCompany.CompanyName
+
+	result := initializers.DB.Where(
+		"method = ? AND user_group_ID = ?",
+		imethod,
+		iusergroupid,
+	).Find(&getpermission)
+
+	if result.Error != nil {
+		return sourceMap, result.Error
+	}
+
+	if result.RowsAffected == 0 {
+
+		result := initializers.DB.Where(
+			"method = ? AND user_ID = ?",
+			imethod,
+			iid,
+		).Find(&getpermission)
+
+		if result.Error != nil {
+			return sourceMap, result.Error
+		}
+
+		if result.RowsAffected == 0 {
+
+			userID := uint(iid.(float64))
+			companyID := uint(ico.(float64))
+
+			err := CreateAuditLog(
+				userID,
+				companyID,
+				referenceID,
+				"Permission Denied: "+imethod,
+			)
+
+			if err != nil {
+				fmt.Println("Audit Log Error:", err)
+			}
+
+			return sourceMap, errors.New(
+				"User Not Authorized to this Function - " + imethod,
+			)
+		}
+	}
+
+	// Successful access Audit Log
+	userID := uint(iid.(float64))
+	companyID := uint(ico.(float64))
+
+	err := CreateAuditLog(
+		userID,
+		companyID,
+		referenceID,
+		"Permission Granted: "+imethod,
+	)
+
+	if err != nil {
+		fmt.Println("Audit Log Error:", err)
+	}
+
+	return sourceMap, nil
+}
+
+func CreateAuditLog(
+	userID uint,
+	companyID uint,
+	referenceID string,
+	description string,
+) error {
+
+	fmt.Println("CreateAuditLog called")
+	fmt.Println("UserID:", userID)
+	fmt.Println("CompanyID:", companyID)
+	fmt.Println("ReferenceID:", referenceID)
+	fmt.Println("Description:", description)
+
+	auditLog := models.AuditLog{
+		UserID:      userID,
+		CompanyID:   companyID,
+		ReferenceID: referenceID,
+		Description: description,
+	}
+
+	result := initializers.DB.Debug().Create(&auditLog)
+
+	if result.Error != nil {
+		fmt.Println("Audit Insert Error:", result.Error)
+		return result.Error
+	}
+
+	fmt.Println("Audit Insert Success. RowsAffected:", result.RowsAffected)
+
+	return nil
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////

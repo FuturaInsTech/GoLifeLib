@@ -58,3 +58,12 @@ type Client struct {
 	Payments          []Payment
 	PayingAuthorities []PayingAuthority
 }
+type AuditLog struct {
+    gorm.Model
+    types.CModel
+ 
+    UserID      uint
+    CompanyID   uint
+    ReferenceID string `gorm:"type:varchar(100)"`
+    Description string `gorm:"type: varchar(255)"`
+}

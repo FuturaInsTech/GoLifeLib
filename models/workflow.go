@@ -86,13 +86,13 @@ type WfAction struct {
 	TranCode             string `gorm:"type:varchar(10)"`
 	SeqNo                uint
 	SlaDuration          uint
-	SlaDurationType      string `gorm:"type:varchar(2)"`
-	ActionStatus         string `gorm:"type:varchar(2)"`
-	UpdatedStatusAt      time.Time
-	Priority             string `gorm:"type:varchar(2)"`
-	DueDate              string `gorm:"type:varchar(8)"`
-	DepartmentCode       string `gorm:"type:varchar(20)"`
-	TeamsCode            string `gorm:"type:varchar(20)"`
+	SlaDurationType      string     `gorm:"type:varchar(2)"`
+	ActionStatus         string     `gorm:"type:varchar(2)"`
+	UpdatedStatusAt      *time.Time `gorm:"type:datetime"`
+	Priority             string     `gorm:"type:varchar(2)"`
+	DueDate              string     `gorm:"type:varchar(8)"`
+	DepartmentCode       string     `gorm:"type:varchar(20)"`
+	TeamsCode            string     `gorm:"type:varchar(20)"`
 	WfActionAssignmentID uint
 	//WfTaskExecutionLogs []WfTaskExecutionLog
 }
@@ -105,13 +105,13 @@ type WfTask struct {
 	TaskDescription    string `gorm:"type:longtext"`
 	SeqNo              uint
 	SlaDuration        uint
-	SlaDurationType    string `gorm:"type:varchar(2)"`
-	TaskStatus         string `gorm:"type:varchar(2)"`
-	UpdatedStatusAt    time.Time
-	Priority           string `gorm:"type:varchar(2)"`
-	DueDate            string `gorm:"type:varchar(8)"`
-	DepartmentCode     string `gorm:"type:varchar(20)"`
-	TeamsCode          string `gorm:"type:varchar(20)"`
+	SlaDurationType    string     `gorm:"type:varchar(2)"`
+	TaskStatus         string     `gorm:"type:varchar(2)"`
+	UpdatedStatusAt    *time.Time `gorm:"type:datetime"`
+	Priority           string     `gorm:"type:varchar(2)"`
+	DueDate            string     `gorm:"type:varchar(8)"`
+	DepartmentCode     string     `gorm:"type:varchar(20)"`
+	TeamsCode          string     `gorm:"type:varchar(20)"`
 	WfTaskAssignmentID uint
 	//WfActions           []WfAction
 	//WfTaskExecutionLogs []WfTaskExecutionLog

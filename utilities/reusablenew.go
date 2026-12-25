@@ -2,6 +2,7 @@ package utilities
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -754,7 +755,7 @@ func GetReportforOnlineV3New(icommunication models.Communication, itempName stri
 
 	pdffileName := fmt.Sprintf("%s_%d_%d_%s.pdf", icommunication.TemplateName, icommunication.ClientID, icommunication.PolicyID, time.Now().Format("20060102150405"))
 
-	_, funcErr := r.GeneratePDFPV3New(&pdfBuf, icommunication.CompanyID, icommunication.ClientID, txn)
+	_, funcErr := r.GeneratePDFPV3New(&pdfBuf, icommunication.CompanyID, icommunication.ClientID, icommunication.TemplateName, txn)
 	if funcErr.ErrorCode != "" {
 		return funcErr
 
@@ -784,7 +785,7 @@ func GetReportforOnlineV3New(icommunication models.Communication, itempName stri
 	return models.TxnError{}
 }
 
-func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid uint, txn *gorm.DB) (bool, models.TxnError) {
+func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid uint, iTemplateName string, txn *gorm.DB) (bool, models.TxnError) {
 	opassword := "FuturaInsTech"
 	var clntenq models.Client
 	ipassword := ""
@@ -800,6 +801,27 @@ func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid ui
 	if err := os.WriteFile(tempHTML, []byte(r.body), 0644); err != nil {
 		return false, models.TxnError{ErrorCode: "GL734"}
 	}
+
+	// Deterine if digital signature is required as per gohtml template
+	customerFullName := "MyCustomer"
+	advisorFullName := "MyAdvisor"
+	city := "Mumbai, India"
+	signing := false
+	var state any
+	if Signing != nil && Signing.Prepare != nil {
+		var err error
+		tempHTML, state, signing, err = Signing.Prepare(SignRequest{
+			TemplateName: iTemplateName, HTML: tempHTML,
+			CustomerName: customerFullName, AdvisorName: advisorFullName,
+			City: city, UserCo: iUserco,
+		})
+		if err != nil {
+			return false, err
+		}
+	}
+
+	println(signing, state)
+	// end of digisign code part
 
 	wkhtmlDir := os.Getenv("WKHTMLTOPDF_PATH")
 	if wkhtmlDir == "" {
@@ -833,6 +855,31 @@ func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid ui
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return false, models.TxnError{ErrorCode: "GL737"}
+	}
+
+	// Handle Digisign do cleanup and return the Signed PDF
+	ctx := context.Background()
+	signedFile := "signed.pdf"
+	if signing {
+		// return Signing.Sign(ctx, state, tempPDF, finalPath) // signed files are not encrypted
+		_, err := Signing.Sign(ctx, state, tempPDF, signedFile)
+		if err != nil {
+			return false, fmt.Errorf("error in Signing File : %w", err)
+		}
+
+		signedData, err := os.ReadFile(signedFile)
+		if err != nil {
+			return false, models.TxnError{ErrorCode: "GL739"}
+		}
+		if _, err := output.Write(signedData); err != nil {
+			return false, models.TxnError{ErrorCode: "GL740"}
+		}
+
+		os.Remove(tempHTML)
+		os.Remove(tempPDF)
+		os.Remove(signedFile)
+
+		return true, models.TxnError{}
 	}
 
 	// Password protect PDF

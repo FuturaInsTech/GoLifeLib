@@ -15,9 +15,9 @@ type SignRequest struct {
 // SignHooks is filled in by the application. The library never imports signpdf.
 type SignHooks struct {
 	// Prepare returns the HTML to convert, an opaque state for Sign, and whether to sign.
-	Prepare func(req SignRequest) (html string, state any, signing bool, err error)
+	Prepare func(req SignRequest) (html string, state interface{}, signing bool, err error)
 	// Sign signs unsignedPath into signedPath and returns the file to use afterwards.
-	Sign func(ctx context.Context, state any, unsignedPath, signedPath string) (string, error)
+	Sign func(ctx context.Context, state interface{}, unsignedPath, signedPath string) (string, error)
 }
 
 // Signing is nil unless the application sets it; then nothing changes (encryption as before).

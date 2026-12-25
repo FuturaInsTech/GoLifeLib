@@ -807,7 +807,7 @@ func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid ui
 	advisorFullName := "MyAdvisor"
 	city := "Mumbai, India"
 	signing := false
-	var state any
+	var state interface{}
 	if Signing != nil && Signing.Prepare != nil {
 		var err error
 		tempHTML, state, signing, err = Signing.Prepare(SignRequest{

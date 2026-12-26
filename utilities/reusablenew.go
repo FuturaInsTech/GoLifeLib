@@ -785,6 +785,134 @@ func GetReportforOnlineV3New(icommunication models.Communication, itempName stri
 	return models.TxnError{}
 }
 
+// func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid uint, iTemplateName string, txn *gorm.DB) (bool, models.TxnError) {
+// 	opassword := "FuturaInsTech"
+// 	var clntenq models.Client
+// 	ipassword := ""
+
+// 	result := txn.First(&clntenq, "company_id = ? and id = ?", iUserco, iClientid)
+// 	if result.RowsAffected == 0 {
+// 		ipassword = opassword
+// 	} else {
+// 		ipassword = strconv.Itoa(int(iClientid)) + clntenq.ClientMobile
+// 	}
+
+// 	tempHTML := "temp.html"
+// 	if err := os.WriteFile(tempHTML, []byte(r.body), 0644); err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL734"}
+// 	}
+
+// 	// Deterine if digital signature is required as per gohtml template
+// 	htmlBytes, err := os.ReadFile(tempHTML)
+// 	if err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL999"}
+// 	}
+// 	htmlContent := string(htmlBytes)
+
+// 	customerFullName := "MyCustomer"
+// 	advisorFullName := "MyAdvisor"
+// 	city := "Mumbai, India"
+// 	signing := false
+// 	var state interface{}
+// 	if Signing != nil && Signing.Prepare != nil {
+// 		var err error
+// 		// ---- temporary debug lines: remove them when finished ----
+// 		fmt.Println("DEBUG signing hook set:", Signing != nil && Signing.Prepare != nil)
+// 		fmt.Println("DEBUG placeholder present:", strings.Contains(htmlContent, "[digisign company]"))
+// 		// -----------------------------------------------------------
+// 		tempHTML, state, signing, err = Signing.Prepare(SignRequest{
+// 			TemplateName: iTemplateName, HTML: htmlContent,
+// 			CustomerName: customerFullName, AdvisorName: advisorFullName,
+// 			City: city, UserCo: iUserco,
+// 		})
+// 		if err != nil {
+// 			return false, models.TxnError{ErrorCode: "GL999"}
+// 		}
+// 	}
+
+// 	println(signing, state)
+// 	// end of digisign code part
+
+// 	wkhtmlDir := os.Getenv("WKHTMLTOPDF_PATH")
+// 	if wkhtmlDir == "" {
+// 		return false, models.TxnError{ErrorCode: "GL735"}
+// 	}
+
+// 	wkhtmlPath := filepath.Join(wkhtmlDir, "wkhtmltopdf.exe")
+// 	wkhtmlPath = filepath.ToSlash(wkhtmlPath)
+
+// 	tempPDF := "temp.pdf"
+
+// 	// Ensure output directory exists
+// 	if err := os.MkdirAll(filepath.Dir(tempPDF), os.ModePerm); err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL736"}
+// 	}
+
+// 	cmd := exec.Command(
+// 		wkhtmlPath,
+// 		"--enable-local-file-access",
+// 		"--header-html", r.HeaderFile,
+// 		"--footer-html", r.FooterFile,
+// 		"--margin-top", "40mm",
+// 		"--margin-bottom", "50mm",
+// 		"--margin-left", "20mm",
+// 		"--margin-right", "15mm",
+// 		tempHTML,
+// 		filepath.ToSlash(tempPDF),
+// 	)
+
+// 	var stderr bytes.Buffer
+// 	cmd.Stderr = &stderr
+// 	if err := cmd.Run(); err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL737"}
+// 	}
+
+// 	// Handle Digisign do cleanup and return the Signed PDF
+// 	ctx := context.Background()
+// 	signedFile := "signed.pdf"
+// 	if signing {
+// 		// return Signing.Sign(ctx, state, tempPDF, finalPath) // signed files are not encrypted
+// 		_, err := Signing.Sign(ctx, state, tempPDF, signedFile)
+// 		if err != nil {
+// 			return false, models.TxnError{ErrorCode: "GL999"}
+// 		}
+
+// 		signedData, err := os.ReadFile(signedFile)
+// 		if err != nil {
+// 			return false, models.TxnError{ErrorCode: "GL739"}
+// 		}
+// 		if _, err := output.Write(signedData); err != nil {
+// 			return false, models.TxnError{ErrorCode: "GL740"}
+// 		}
+
+// 		os.Remove(tempHTML)
+// 		os.Remove(tempPDF)
+// 		os.Remove(signedFile)
+
+// 		return true, models.TxnError{}
+// 	}
+
+// 	// Password protect PDF
+// 	protectedFile := "protected.pdf"
+// 	if err := EncryptPDF(tempPDF, protectedFile, ipassword, opassword); err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL738"}
+// 	}
+
+// 	protectedData, err := os.ReadFile(protectedFile)
+// 	if err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL739"}
+// 	}
+// 	if _, err := output.Write(protectedData); err != nil {
+// 		return false, models.TxnError{ErrorCode: "GL740"}
+// 	}
+
+// 	os.Remove(tempHTML)
+// 	os.Remove(tempPDF)
+// 	os.Remove(protectedFile)
+
+// 	return true, models.TxnError{}
+// }
+
 func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid uint, iTemplateName string, txn *gorm.DB) (bool, models.TxnError) {
 	opassword := "FuturaInsTech"
 	var clntenq models.Client
@@ -797,46 +925,47 @@ func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid ui
 		ipassword = strconv.Itoa(int(iClientid)) + clntenq.ClientMobile
 	}
 
-	tempHTML := "temp.html"
-	if err := os.WriteFile(tempHTML, []byte(r.body), 0644); err != nil {
+	// A private folder for this call only; removed on every exit path.
+	workDir, err := os.MkdirTemp("", "pdfgen-")
+	if err != nil {
+		log.Println("GeneratePDFPV3New: temp dir:", err)
 		return false, models.TxnError{ErrorCode: "GL734"}
 	}
+	defer os.RemoveAll(workDir)
 
-	// Deterine if digital signature is required as per gohtml template
-	customerFullName := "MyCustomer"
+	tempHTML := filepath.Join(workDir, "temp.html")
+	tempPDF := filepath.Join(workDir, "temp.pdf")
+
+	// ---- digital signature: decide from the HTML before it is converted ----
+	htmlContent := r.body
+	customerFullName := "MyCustomer" // replace with your real data
 	advisorFullName := "MyAdvisor"
 	city := "Mumbai, India"
 	signing := false
 	var state interface{}
 	if Signing != nil && Signing.Prepare != nil {
-		var err error
-		tempHTML, state, signing, err = Signing.Prepare(SignRequest{
-			TemplateName: iTemplateName, HTML: tempHTML,
+		htmlContent, state, signing, err = Signing.Prepare(SignRequest{
+			TemplateName: iTemplateName, HTML: htmlContent,
 			CustomerName: customerFullName, AdvisorName: advisorFullName,
 			City: city, UserCo: iUserco,
 		})
 		if err != nil {
-			return false, err
+			log.Println("GeneratePDFPV3New: digisign prepare:", err)
+			return false, models.TxnError{ErrorCode: "GL999"}
 		}
 	}
-
-	println(signing, state)
-	// end of digisign code part
+	// the (possibly changed) HTML is saved once, here
+	if err := os.WriteFile(tempHTML, []byte(htmlContent), 0o644); err != nil {
+		log.Println("GeneratePDFPV3New: write html:", err)
+		return false, models.TxnError{ErrorCode: "GL734"}
+	}
+	// ---- end of digisign decision ----
 
 	wkhtmlDir := os.Getenv("WKHTMLTOPDF_PATH")
 	if wkhtmlDir == "" {
 		return false, models.TxnError{ErrorCode: "GL735"}
 	}
-
-	wkhtmlPath := filepath.Join(wkhtmlDir, "wkhtmltopdf.exe")
-	wkhtmlPath = filepath.ToSlash(wkhtmlPath)
-
-	tempPDF := "temp.pdf"
-
-	// Ensure output directory exists
-	if err := os.MkdirAll(filepath.Dir(tempPDF), os.ModePerm); err != nil {
-		return false, models.TxnError{ErrorCode: "GL736"}
-	}
+	wkhtmlPath := filepath.ToSlash(filepath.Join(wkhtmlDir, "wkhtmltopdf.exe"))
 
 	cmd := exec.Command(
 		wkhtmlPath,
@@ -847,59 +976,41 @@ func (r *RequestPdfV3) GeneratePDFPV3New(output io.Writer, iUserco, iClientid ui
 		"--margin-bottom", "50mm",
 		"--margin-left", "20mm",
 		"--margin-right", "15mm",
-		tempHTML,
+		filepath.ToSlash(tempHTML),
 		filepath.ToSlash(tempPDF),
 	)
-
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		log.Println("GeneratePDFPV3New: wkhtmltopdf:", err, stderr.String())
 		return false, models.TxnError{ErrorCode: "GL737"}
 	}
 
-	// Handle Digisign do cleanup and return the Signed PDF
-	ctx := context.Background()
-	signedFile := "signed.pdf"
+	// ---- signed document: not encrypted (encrypting would break the signature) ----
+	var finalPDF string
 	if signing {
-		// return Signing.Sign(ctx, state, tempPDF, finalPath) // signed files are not encrypted
-		_, err := Signing.Sign(ctx, state, tempPDF, signedFile)
+		ctx := context.Background() // pass the caller's context here if you can
+		signedPath, err := Signing.Sign(ctx, state, tempPDF, filepath.Join(workDir, "signed.pdf"))
 		if err != nil {
-			return false, fmt.Errorf("error in Signing File : %w", err)
+			log.Println("GeneratePDFPV3New: digisign sign:", err)
+			return false, models.TxnError{ErrorCode: "GL999"}
 		}
-
-		signedData, err := os.ReadFile(signedFile)
-		if err != nil {
-			return false, models.TxnError{ErrorCode: "GL739"}
+		finalPDF = signedPath
+	} else {
+		finalPDF = filepath.Join(workDir, "protected.pdf")
+		if err := EncryptPDF(tempPDF, finalPDF, ipassword, opassword); err != nil {
+			log.Println("GeneratePDFPV3New: encrypt:", err)
+			return false, models.TxnError{ErrorCode: "GL738"}
 		}
-		if _, err := output.Write(signedData); err != nil {
-			return false, models.TxnError{ErrorCode: "GL740"}
-		}
-
-		os.Remove(tempHTML)
-		os.Remove(tempPDF)
-		os.Remove(signedFile)
-
-		return true, models.TxnError{}
 	}
 
-	// Password protect PDF
-	protectedFile := "protected.pdf"
-	if err := EncryptPDF(tempPDF, protectedFile, ipassword, opassword); err != nil {
-		return false, models.TxnError{ErrorCode: "GL738"}
-	}
-
-	protectedData, err := os.ReadFile(protectedFile)
+	data, err := os.ReadFile(finalPDF)
 	if err != nil {
 		return false, models.TxnError{ErrorCode: "GL739"}
 	}
-	if _, err := output.Write(protectedData); err != nil {
+	if _, err := output.Write(data); err != nil {
 		return false, models.TxnError{ErrorCode: "GL740"}
 	}
-
-	os.Remove(tempHTML)
-	os.Remove(tempPDF)
-	os.Remove(protectedFile)
-
 	return true, models.TxnError{}
 }
 
